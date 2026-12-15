@@ -1,0 +1,61 @@
+"""Build a three-row ASS subtitle file from timed lines.
+
+Row layout (bottom-anchored, 1080x1920 canvas by default):
+  English  56pt white       MarginV 250
+  Pinyin   32pt light blue  MarginV 175
+  Chinese  40pt pale yellow MarginV 100
+
+Each input line is a dict: {"start": 0.0, "end": 2.5, "en": "...",
+"cn": "...", "pinyin": "..."} — cn/pinyin optional. Times are seconds.
+"""
+from __future__ import annotations
+
+HEADER = """[Script Info]
+Title: asskit three-row subtitles
+ScriptType: v4.00+
+PlayResX: {w}
+PlayResY: {h}
+WrapStyle: 2
+ScaledBorderAndShadow: yes
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: EN,{font},56,&H00FFFFFF,&H000000FF,&H00000000,&H64000000,-1,0,0,0,100,100,0,0,1,3,1,2,40,40,250,1
+Style: PY,{font},32,&H00F5D76E,&H000000FF,&H00000000,&H64000000,0,0,0,0,100,100,0,0,1,2,1,2,40,40,175,1
+Style: CN,{font},40,&H00A8E6FF,&H000000FF,&H00000000,&H64000000,-1,0,0,0,100,100,0,0,1,3,1,2,40,40,100,1
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+"""
+
+
+def _ts(seconds: float) -> str:
+    if seconds < 0:
+        raise ValueError("negative timestamp")
+    cs = int(round(seconds * 100))
+    h, cs = divmod(cs, 360000)
+    m, cs = divmod(cs, 6000)
+    s, cs = divmod(cs, 100)
+    return f"{h}:{m:02d}:{s:02d}.{cs:02d}"
+
+
+def _clean(text: str) -> str:
+    return text.replace("\n", r"\N").replace("{", "(").replace("}", ")")
+
+
+def build_ass(lines: list[dict], width: int = 1080, height: int = 1920,
+              font: str = "Noto Sans CJK SC") -> str:
+    """Return the full .ass file content for the given timed lines."""
+    out = [HEADER.format(w=width, h=height, font=font)]
+    for line in lines:
+        start, end = float(line["start"]), float(line["end"])
+        if end <= start:
+            raise ValueError(f"line end <= start: {line!r}")
+        for key, style in (("en", "EN"), ("pinyin", "PY"), ("cn", "CN")):
+            text = (line.get(key) or "").strip()
+            if text:
+                out.append(
+                    f"Dialogue: 0,{_ts(start)},{_ts(end)},{style},,0,0,0,,"
+                    f"{_clean(text)}"
+                )
+    return "\n".join(out) + "\n"
