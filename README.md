@@ -2,8 +2,8 @@
 
 Three-row ASS subtitles for language-learning video: English on top, pinyin
 in the middle, Chinese at the bottom — the layout used by children's English
-shorts, generated from a simple JSON line list instead of hand-edited in a
-subtitle editor.
+shorts, generated from a simple JSON line list or existing SRT files instead
+of hand-edited in a subtitle editor.
 
 Built for a daily children's-English video pipeline where every episode ships
 with follow-along subtitles a parent can read with their kid.
@@ -14,6 +14,13 @@ with follow-along subtitles a parent can read with their kid.
 pip install .   # from source
 asskit examples/lines.json -o subs.ass
 ffmpeg -i clip.mp4 -vf "ass=subs.ass" -c:a copy out.mp4
+```
+
+Already have SRT subtitles? Import them directly — a second SRT merges
+into the Chinese row by time overlap (same for `--pinyin-srt`):
+
+```bash
+asskit examples/en.srt --cn-srt examples/zh.srt -o subs.ass
 ```
 
 Input is a JSON list of timed lines (seconds); `cn` and `pinyin` are optional:
@@ -36,7 +43,8 @@ Canvas size and font are CLI options (`--width --height --font`).
 ## Python API
 
 ```python
-from asskit.core import build_ass
+from asskit.core import build_ass, merge_rows, parse_srt
+lines = merge_rows(parse_srt(en_srt_text), parse_srt(zh_srt_text, row="cn"))
 ass_text = build_ass(lines)          # str, ready to write as .ass
 ```
 

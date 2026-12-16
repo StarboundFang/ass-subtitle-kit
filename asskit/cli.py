@@ -1,4 +1,6 @@
-"""CLI: asskit lines.json -o subs.ass  (JSON list of timed lines)."""
+"""CLI: asskit lines.json -o subs.ass   (JSON list of timed lines)
+       asskit subs.srt --cn-srt subs.zh.srt -o subs.ass   (SRT import)
+"""
 from __future__ import annotations
 
 import argparse
@@ -6,23 +8,39 @@ import json
 import sys
 
 from . import __version__
-from .core import build_ass
+from .core import build_ass, merge_rows, parse_srt
+
+
+def _load(path: str, row: str) -> list[dict]:
+    with open(path, encoding="utf-8-sig") as f:
+        if path.lower().endswith(".srt"):
+            return parse_srt(f.read(), row=row)
+        return json.load(f)
 
 
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(
         prog="asskit",
         description="Three-row (EN / pinyin / CN) ASS subtitles "
-                    "for language-learning video, from a JSON line list.")
+                    "for language-learning video, from JSON or SRT.")
     p.add_argument("--version", action="version", version=f"asskit {__version__}")
-    p.add_argument("input", help="JSON file: [{start, end, en, cn, pinyin}, ...]")
+    p.add_argument("input", help="JSON [{start, end, en, cn, pinyin}, ...] "
+                                 "or an .srt file (fills the --row row)")
     p.add_argument("-o", "--out", default="subs.ass")
+    p.add_argument("--row", choices=("en", "cn", "pinyin"), default="en",
+                   help="which row an SRT input fills (default: en)")
+    p.add_argument("--cn-srt", help="second SRT whose cues merge into the cn row")
+    p.add_argument("--pinyin-srt",
+                   help="second SRT whose cues merge into the pinyin row")
     p.add_argument("--width", type=int, default=1080)
     p.add_argument("--height", type=int, default=1920)
     p.add_argument("--font", default="Noto Sans CJK SC")
     args = p.parse_args(argv)
-    with open(args.input, encoding="utf-8") as f:
-        lines = json.load(f)
+    lines = _load(args.input, args.row)
+    if args.cn_srt:
+        lines = merge_rows(lines, _load(args.cn_srt, "cn"))
+    if args.pinyin_srt:
+        lines = merge_rows(lines, _load(args.pinyin_srt, "pinyin"))
     ass = build_ass(lines, args.width, args.height, args.font)
     with open(args.out, "w", encoding="utf-8") as f:
         f.write(ass)

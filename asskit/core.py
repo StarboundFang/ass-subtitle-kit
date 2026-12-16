@@ -10,6 +10,8 @@ Each input line is a dict: {"start": 0.0, "end": 2.5, "en": "...",
 """
 from __future__ import annotations
 
+import re
+
 HEADER = """[Script Info]
 Title: asskit three-row subtitles
 ScriptType: v4.00+
@@ -59,3 +61,71 @@ def build_ass(lines: list[dict], width: int = 1080, height: int = 1920,
                     f"{_clean(text)}"
                 )
     return "\n".join(out) + "\n"
+
+
+_SRT_TIME = re.compile(
+    r"(\d+):(\d{2}):(\d{2})[,.](\d{1,3})\s*-->\s*"
+    r"(\d+):(\d{2}):(\d{2})[,.](\d{1,3})")
+_TAG = re.compile(r"<[^>]+>|\{\\[^}]*\}")
+
+
+def _srt_seconds(h, m, sec, ms) -> float:
+    return int(h) * 3600 + int(m) * 60 + int(sec) + int(ms.ljust(3, "0")) / 1000
+
+
+def parse_srt(text: str, row: str = "en") -> list[dict]:
+    """Parse SRT content into timed lines for build_ass().
+
+    `row` names which subtitle row the text fills: "en", "cn" or "pinyin".
+    Handles BOM/CRLF, optional cue numbers, multi-line cues (joined with a
+    space) and inline HTML/ASS override tags (stripped). Cues with no text
+    left after stripping are skipped; malformed timing raises ValueError.
+    """
+    if row not in ("en", "cn", "pinyin"):
+        raise ValueError(f"unknown row: {row!r}")
+    lines = []
+    for block in re.split(r"\n\s*\n", text.lstrip("\ufeff").replace("\r\n", "\n")):
+        block = block.strip()
+        if not block:
+            continue
+        rows = block.split("\n")
+        if rows[0].strip().isdigit():
+            rows = rows[1:]
+        if not rows:
+            continue
+        m = _SRT_TIME.search(rows[0])
+        if not m:
+            raise ValueError(f"bad SRT timing line: {rows[0]!r}")
+        start = _srt_seconds(*m.groups()[:4])
+        end = _srt_seconds(*m.groups()[4:])
+        if end <= start:
+            raise ValueError(f"SRT cue end <= start: {rows[0]!r}")
+        cue = " ".join(_TAG.sub("", r).strip() for r in rows[1:]).strip()
+        cue = re.sub(r"\s+", " ", cue)
+        if cue:
+            lines.append({"start": start, "end": end, row: cue})
+    return lines
+
+
+def merge_rows(primary: list[dict], secondary: list[dict]) -> list[dict]:
+    """Attach each secondary line's text row to the primary line it overlaps.
+
+    Lets an English SRT and a Chinese SRT become one three-row timeline:
+    a secondary cue joins the primary cue with the largest time overlap;
+    cues overlapping nothing are appended as their own lines. Result is
+    sorted by start time. Inputs are not mutated.
+    """
+    out = [dict(line) for line in primary]
+    for sec in secondary:
+        best, best_overlap = None, 0.0
+        for line in out:
+            overlap = min(line["end"], sec["end"]) - max(line["start"], sec["start"])
+            if overlap > best_overlap:
+                best, best_overlap = line, overlap
+        if best is None:
+            out.append(dict(sec))
+        else:
+            for key in ("en", "cn", "pinyin"):
+                if sec.get(key) and not best.get(key):
+                    best[key] = sec[key]
+    return sorted(out, key=lambda l: (l["start"], l["end"]))
