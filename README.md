@@ -23,6 +23,15 @@ into the Chinese row by time overlap (same for `--pinyin-srt`):
 asskit examples/en.srt --cn-srt examples/zh.srt -o subs.ass
 ```
 
+No pinyin row yet? Generate it from the Chinese row (optional dependency,
+hand-written pinyin always wins):
+
+```bash
+pip install ".[pinyin]"   # adds pypinyin
+asskit examples/en.srt --cn-srt examples/zh.srt --auto-pinyin -o subs.ass
+asskit lines.json --auto-pinyin --pinyin-style plain -o subs.ass  # ni hao
+```
+
 Input is a JSON list of timed lines (seconds); `cn` and `pinyin` are optional:
 
 ```json
@@ -44,7 +53,9 @@ Canvas size and font are CLI options (`--width --height --font`).
 
 ```python
 from asskit.core import build_ass, merge_rows, parse_srt
+from asskit.pinyin import fill_pinyin        # optional: needs pypinyin
 lines = merge_rows(parse_srt(en_srt_text), parse_srt(zh_srt_text, row="cn"))
+lines = fill_pinyin(lines)                  # 你好 -> nǐ hǎo, where missing
 ass_text = build_ass(lines)          # str, ready to write as .ass
 ```
 

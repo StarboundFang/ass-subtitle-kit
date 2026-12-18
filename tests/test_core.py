@@ -69,3 +69,44 @@ def test_merge_rows_by_overlap():
     assert merged[0]["cn"] == "把外套拉链拉上！"
     assert merged[-1] == {"start": 9.0, "end": 10.0, "cn": "单独一句"}
     assert "cn" not in en[0]  # inputs not mutated
+
+
+def _pinyin_or_skip():
+    try:
+        import pypinyin  # noqa: F401
+    except ImportError:
+        return None
+    from asskit.pinyin import fill_pinyin, to_pinyin
+    return fill_pinyin, to_pinyin
+
+
+def test_to_pinyin_tone_plain_and_punctuation():
+    got = _pinyin_or_skip()
+    if got is None:
+        return  # optional dependency not installed
+    _, to_pinyin = got
+    assert to_pinyin("你好，世界！") == "nǐ hǎo shì jiè"
+    assert to_pinyin("你好", style="plain") == "ni hao"
+    assert to_pinyin("重庆") == "chóng qìng"  # polyphone, phrase-aware
+    try:
+        to_pinyin("你好", style="bogus")
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("expected ValueError")
+
+
+def test_fill_pinyin_only_missing_rows():
+    got = _pinyin_or_skip()
+    if got is None:
+        return
+    fill_pinyin, _ = got
+    lines = [{"start": 0, "end": 1, "en": "Hello!", "cn": "你好"},
+             {"start": 1, "end": 2, "en": "Bye!", "cn": "再见",
+              "pinyin": "hand written"},
+             {"start": 2, "end": 3, "en": "No Chinese here"}]
+    out = fill_pinyin(lines)
+    assert out[0]["pinyin"] == "nǐ hǎo"
+    assert out[1]["pinyin"] == "hand written"  # hand-written wins
+    assert "pinyin" not in out[2]
+    assert "pinyin" not in lines[0]  # inputs not mutated

@@ -9,6 +9,7 @@ import sys
 
 from . import __version__
 from .core import build_ass, merge_rows, parse_srt
+from .pinyin import fill_pinyin
 
 
 def _load(path: str, row: str) -> list[dict]:
@@ -32,6 +33,11 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--cn-srt", help="second SRT whose cues merge into the cn row")
     p.add_argument("--pinyin-srt",
                    help="second SRT whose cues merge into the pinyin row")
+    p.add_argument("--auto-pinyin", action="store_true",
+                   help="generate the pinyin row from cn where missing "
+                        "(needs: pip install \"ass-subtitle-kit[pinyin]\")")
+    p.add_argument("--pinyin-style", choices=("tone", "plain"), default="tone",
+                   help="tone marks (nǐ hǎo, default) or plain (ni hao)")
     p.add_argument("--width", type=int, default=1080)
     p.add_argument("--height", type=int, default=1920)
     p.add_argument("--font", default="Noto Sans CJK SC")
@@ -41,6 +47,12 @@ def main(argv: list[str] | None = None) -> int:
         lines = merge_rows(lines, _load(args.cn_srt, "cn"))
     if args.pinyin_srt:
         lines = merge_rows(lines, _load(args.pinyin_srt, "pinyin"))
+    if args.auto_pinyin:
+        try:
+            lines = fill_pinyin(lines, style=args.pinyin_style)
+        except ImportError as e:
+            print(f"asskit: {e}", file=sys.stderr)
+            return 2
     ass = build_ass(lines, args.width, args.height, args.font)
     with open(args.out, "w", encoding="utf-8") as f:
         f.write(ass)
