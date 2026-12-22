@@ -3,7 +3,7 @@ import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
-from asskit.core import build_ass, merge_rows, parse_srt
+from asskit.core import build_ass, merge_rows, parse_srt, parse_vtt
 
 
 def test_three_rows_and_timestamps():
@@ -69,6 +69,52 @@ def test_merge_rows_by_overlap():
     assert merged[0]["cn"] == "把外套拉链拉上！"
     assert merged[-1] == {"start": 9.0, "end": 10.0, "cn": "单独一句"}
     assert "cn" not in en[0]  # inputs not mutated
+
+
+VTT = """WEBVTT - demo
+
+NOTE
+a comment block
+
+cue-1
+00:00:00.500 --> 00:00:03.000 align:start position:0%
+Zip up <i>your</i> coat!
+
+00:03.500 --> 00:05.250
+<v Narrator>Wash your
+hands please.</v>
+"""
+
+
+def test_parse_vtt():
+    lines = parse_vtt(VTT)
+    assert lines == [
+        {"start": 0.5, "end": 3.0, "en": "Zip up your coat!"},
+        {"start": 3.5, "end": 5.25, "en": "Wash your hands please."},
+    ]
+
+
+def test_parse_vtt_hours_and_row():
+    lines = parse_vtt("WEBVTT\n\n1:02:03.250 --> 1:02:04.000\n你好\n", row="cn")
+    assert lines == [{"start": 3723.25, "end": 3724.0, "cn": "你好"}]
+
+
+def test_parse_vtt_bad_timing():
+    for bad in ("WEBVTT\n\n00:02.000 --> 00:02.000\nHi\n",
+                "WEBVTT\n\n00:00:0X.000 --> 00:00:02.000\nHi\n"):
+        try:
+            parse_vtt(bad)
+        except ValueError:
+            continue
+        raise AssertionError(f"expected ValueError for {bad!r}")
+
+
+def test_parse_vtt_bad_row():
+    try:
+        parse_vtt(VTT, row="fr")
+    except ValueError:
+        return
+    raise AssertionError("expected ValueError")
 
 
 def _pinyin_or_skip():

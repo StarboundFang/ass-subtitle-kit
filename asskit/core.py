@@ -107,6 +107,52 @@ def parse_srt(text: str, row: str = "en") -> list[dict]:
     return lines
 
 
+_VTT_TIME = re.compile(
+    r"(?:(\d+):)?(\d{1,2}):(\d{2})\.(\d{1,3})\s*-->\s*"
+    r"(?:(\d+):)?(\d{1,2}):(\d{2})\.(\d{1,3})")
+_VTT_SKIP = ("WEBVTT", "NOTE", "STYLE", "REGION")
+
+
+def _vtt_seconds(h, m, sec, ms) -> float:
+    return (int(h or 0) * 3600 + int(m) * 60 + int(sec)
+            + int(ms.ljust(3, "0")) / 1000)
+
+
+def parse_vtt(text: str, row: str = "en") -> list[dict]:
+    """Parse WebVTT content into timed lines for build_ass().
+
+    `row` names which subtitle row the text fills: "en", "cn" or "pinyin".
+    Handles the WEBVTT header, NOTE/STYLE/REGION blocks, optional cue
+    identifiers, cue settings after the end time (ignored), timestamps
+    with or without an hours field, multi-line cues (joined with a space)
+    and inline tags (stripped, incl. <v ...> voice spans). Blocks with no
+    timing line are skipped; a cue whose end <= start raises ValueError.
+    """
+    if row not in ("en", "cn", "pinyin"):
+        raise ValueError(f"unknown row: {row!r}")
+    lines = []
+    text = text.lstrip("\ufeff").replace("\r\n", "\n").replace("\r", "\n")
+    for block in re.split(r"\n\s*\n", text):
+        rows = [r for r in block.split("\n") if r.strip()]
+        if not rows or rows[0].strip().startswith(_VTT_SKIP):
+            continue
+        t_idx = next((i for i, r in enumerate(rows) if "-->" in r), None)
+        if t_idx is None:
+            continue
+        m = _VTT_TIME.search(rows[t_idx])
+        if not m:
+            raise ValueError(f"bad VTT timing line: {rows[t_idx]!r}")
+        start = _vtt_seconds(*m.groups()[:4])
+        end = _vtt_seconds(*m.groups()[4:])
+        if end <= start:
+            raise ValueError(f"VTT cue end <= start: {rows[t_idx]!r}")
+        cue = " ".join(_TAG.sub("", r).strip() for r in rows[t_idx + 1:]).strip()
+        cue = re.sub(r"\s+", " ", cue)
+        if cue:
+            lines.append({"start": start, "end": end, row: cue})
+    return lines
+
+
 def merge_rows(primary: list[dict], secondary: list[dict]) -> list[dict]:
     """Attach each secondary line's text row to the primary line it overlaps.
 

@@ -1,5 +1,6 @@
 """CLI: asskit lines.json -o subs.ass   (JSON list of timed lines)
        asskit subs.srt --cn-srt subs.zh.srt -o subs.ass   (SRT import)
+       asskit subs.vtt --cn-srt subs.zh.vtt -o subs.ass   (WebVTT import)
 """
 from __future__ import annotations
 
@@ -8,7 +9,7 @@ import json
 import sys
 
 from . import __version__
-from .core import build_ass, merge_rows, parse_srt
+from .core import build_ass, merge_rows, parse_srt, parse_vtt
 from .pinyin import fill_pinyin
 
 
@@ -16,6 +17,8 @@ def _load(path: str, row: str) -> list[dict]:
     with open(path, encoding="utf-8-sig") as f:
         if path.lower().endswith(".srt"):
             return parse_srt(f.read(), row=row)
+        if path.lower().endswith(".vtt"):
+            return parse_vtt(f.read(), row=row)
         return json.load(f)
 
 
@@ -23,16 +26,17 @@ def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(
         prog="asskit",
         description="Three-row (EN / pinyin / CN) ASS subtitles "
-                    "for language-learning video, from JSON or SRT.")
+                    "for language-learning video, from JSON, SRT or WebVTT.")
     p.add_argument("--version", action="version", version=f"asskit {__version__}")
     p.add_argument("input", help="JSON [{start, end, en, cn, pinyin}, ...] "
-                                 "or an .srt file (fills the --row row)")
+                                 "or an .srt/.vtt file (fills the --row row)")
     p.add_argument("-o", "--out", default="subs.ass")
     p.add_argument("--row", choices=("en", "cn", "pinyin"), default="en",
-                   help="which row an SRT input fills (default: en)")
-    p.add_argument("--cn-srt", help="second SRT whose cues merge into the cn row")
+                   help="which row an SRT/WebVTT input fills (default: en)")
+    p.add_argument("--cn-srt", help="second SRT/WebVTT whose cues merge "
+                                    "into the cn row")
     p.add_argument("--pinyin-srt",
-                   help="second SRT whose cues merge into the pinyin row")
+                   help="second SRT/WebVTT whose cues merge into the pinyin row")
     p.add_argument("--auto-pinyin", action="store_true",
                    help="generate the pinyin row from cn where missing "
                         "(needs: pip install \"ass-subtitle-kit[pinyin]\")")

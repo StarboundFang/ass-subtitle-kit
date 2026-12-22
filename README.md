@@ -23,6 +23,14 @@ into the Chinese row by time overlap (same for `--pinyin-srt`):
 asskit examples/en.srt --cn-srt examples/zh.srt -o subs.ass
 ```
 
+WebVTT works the same way (the format YouTube and most transcription
+tools export) — file type is picked by extension, and the merge flags
+accept `.vtt` too:
+
+```bash
+asskit examples/en.vtt --cn-srt examples/zh.srt -o subs.ass
+```
+
 No pinyin row yet? Generate it from the Chinese row (optional dependency,
 hand-written pinyin always wins):
 
@@ -52,9 +60,10 @@ Canvas size and font are CLI options (`--width --height --font`).
 ## Python API
 
 ```python
-from asskit.core import build_ass, merge_rows, parse_srt
+from asskit.core import build_ass, merge_rows, parse_srt, parse_vtt
 from asskit.pinyin import fill_pinyin        # optional: needs pypinyin
 lines = merge_rows(parse_srt(en_srt_text), parse_srt(zh_srt_text, row="cn"))
+lines = parse_vtt(vtt_text)                  # WebVTT input, same line dicts
 lines = fill_pinyin(lines)                  # 你好 -> nǐ hǎo, where missing
 ass_text = build_ass(lines)          # str, ready to write as .ass
 ```
