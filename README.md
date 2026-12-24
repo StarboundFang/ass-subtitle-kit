@@ -31,6 +31,15 @@ accept `.vtt` too:
 asskit examples/en.vtt --cn-srt examples/zh.srt -o subs.ass
 ```
 
+Subtitles timed against a different cut? Shift the whole track by a
+constant offset (negative = earlier; a cue pushed fully before 0 is
+dropped, a cue crossing 0 is clamped to start at 0):
+
+```bash
+asskit examples/en.srt --cn-srt examples/zh.srt --shift 1.5 -o subs.ass
+asskit examples/en.srt --shift -0.8 -o subs.ass   # track runs late
+```
+
 No pinyin row yet? Generate it from the Chinese row (optional dependency,
 hand-written pinyin always wins):
 
@@ -60,11 +69,12 @@ Canvas size and font are CLI options (`--width --height --font`).
 ## Python API
 
 ```python
-from asskit.core import build_ass, merge_rows, parse_srt, parse_vtt
+from asskit.core import build_ass, merge_rows, parse_srt, parse_vtt, shift_lines
 from asskit.pinyin import fill_pinyin        # optional: needs pypinyin
 lines = merge_rows(parse_srt(en_srt_text), parse_srt(zh_srt_text, row="cn"))
 lines = parse_vtt(vtt_text)                  # WebVTT input, same line dicts
 lines = fill_pinyin(lines)                  # 你好 -> nǐ hǎo, where missing
+lines = shift_lines(lines, 1.5)             # whole track 1.5s later
 ass_text = build_ass(lines)          # str, ready to write as .ass
 ```
 

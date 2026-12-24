@@ -153,6 +153,26 @@ def parse_vtt(text: str, row: str = "en") -> list[dict]:
     return lines
 
 
+def shift_lines(lines: list[dict], offset: float) -> list[dict]:
+    """Return copies of `lines` with every start/end moved by `offset` seconds.
+
+    For the common fix where subtitles were timed against a different cut
+    of the audio/video and the whole track is early or late by a constant.
+    A negative offset that would push a cue's start before 0 clamps that
+    start to 0; a cue whose end would land at or before 0 is dropped.
+    Inputs are not mutated; order is preserved.
+    """
+    out = []
+    for line in lines:
+        start, end = float(line["start"]) + offset, float(line["end"]) + offset
+        if end <= 0:
+            continue
+        moved = dict(line)
+        moved["start"], moved["end"] = max(start, 0.0), end
+        out.append(moved)
+    return out
+
+
 def merge_rows(primary: list[dict], secondary: list[dict]) -> list[dict]:
     """Attach each secondary line's text row to the primary line it overlaps.
 

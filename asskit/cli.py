@@ -9,7 +9,7 @@ import json
 import sys
 
 from . import __version__
-from .core import build_ass, merge_rows, parse_srt, parse_vtt
+from .core import build_ass, merge_rows, parse_srt, parse_vtt, shift_lines
 from .pinyin import fill_pinyin
 
 
@@ -42,6 +42,9 @@ def main(argv: list[str] | None = None) -> int:
                         "(needs: pip install \"ass-subtitle-kit[pinyin]\")")
     p.add_argument("--pinyin-style", choices=("tone", "plain"), default="tone",
                    help="tone marks (nǐ hǎo, default) or plain (ni hao)")
+    p.add_argument("--shift", type=float, default=0.0,
+                   help="shift all cue times by this many seconds "
+                        "(negative = earlier; cues ending before 0 are dropped)")
     p.add_argument("--width", type=int, default=1080)
     p.add_argument("--height", type=int, default=1920)
     p.add_argument("--font", default="Noto Sans CJK SC")
@@ -51,6 +54,8 @@ def main(argv: list[str] | None = None) -> int:
         lines = merge_rows(lines, _load(args.cn_srt, "cn"))
     if args.pinyin_srt:
         lines = merge_rows(lines, _load(args.pinyin_srt, "pinyin"))
+    if args.shift:
+        lines = shift_lines(lines, args.shift)
     if args.auto_pinyin:
         try:
             lines = fill_pinyin(lines, style=args.pinyin_style)

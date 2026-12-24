@@ -3,7 +3,7 @@ import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
-from asskit.core import build_ass, merge_rows, parse_srt, parse_vtt
+from asskit.core import build_ass, merge_rows, parse_srt, parse_vtt, shift_lines
 
 
 def test_three_rows_and_timestamps():
@@ -115,6 +115,21 @@ def test_parse_vtt_bad_row():
     except ValueError:
         return
     raise AssertionError("expected ValueError")
+
+
+def test_shift_lines_positive_and_negative():
+    lines = [{"start": 0.5, "end": 3.0, "en": "A"},
+             {"start": 3.5, "end": 5.0, "en": "B"}]
+    assert shift_lines(lines, 1.25) == [
+        {"start": 1.75, "end": 4.25, "en": "A"},
+        {"start": 4.75, "end": 6.25, "en": "B"}]
+    assert lines[0]["start"] == 0.5  # inputs not mutated
+
+
+def test_shift_lines_clamps_and_drops():
+    lines = [{"start": 0.0, "end": 0.8, "en": "gone"},
+             {"start": 0.5, "end": 3.0, "en": "clamped"}]
+    assert shift_lines(lines, -1.0) == [{"start": 0.0, "end": 2.0, "en": "clamped"}]
 
 
 def _pinyin_or_skip():
