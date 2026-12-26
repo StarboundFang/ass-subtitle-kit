@@ -40,6 +40,19 @@ asskit examples/en.srt --cn-srt examples/zh.srt --shift 1.5 -o subs.ass
 asskit examples/en.srt --shift -0.8 -o subs.ass   # track runs late
 ```
 
+Not sure the timings are sane? Lint them before rendering — `--check`
+reports overlapping cues, bad/empty cues, cues too short to read or too
+long to be current, and rows too dense to read in their on-screen time
+(characters-per-second). Exit code is 0 when clean, 1 when issues are
+found, and no `.ass` file is written:
+
+```bash
+asskit examples/en.srt --cn-srt examples/zh.srt --check
+# ok: 12 line(s), no issues
+asskit messy.srt --check
+# line 4: [overlap] starts at 12.0 before previous cue ends at 13.5
+```
+
 No pinyin row yet? Generate it from the Chinese row (optional dependency,
 hand-written pinyin always wins):
 
@@ -69,12 +82,14 @@ Canvas size and font are CLI options (`--width --height --font`).
 ## Python API
 
 ```python
-from asskit.core import build_ass, merge_rows, parse_srt, parse_vtt, shift_lines
+from asskit.core import (build_ass, merge_rows, parse_srt, parse_vtt,
+                         shift_lines, validate_lines)
 from asskit.pinyin import fill_pinyin        # optional: needs pypinyin
 lines = merge_rows(parse_srt(en_srt_text), parse_srt(zh_srt_text, row="cn"))
 lines = parse_vtt(vtt_text)                  # WebVTT input, same line dicts
 lines = fill_pinyin(lines)                  # 你好 -> nǐ hǎo, where missing
 lines = shift_lines(lines, 1.5)             # whole track 1.5s later
+issues = validate_lines(lines)              # [] = clean; thresholds are params
 ass_text = build_ass(lines)          # str, ready to write as .ass
 ```
 

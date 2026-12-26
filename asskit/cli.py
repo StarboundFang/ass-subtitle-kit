@@ -9,7 +9,8 @@ import json
 import sys
 
 from . import __version__
-from .core import build_ass, merge_rows, parse_srt, parse_vtt, shift_lines
+from .core import (build_ass, merge_rows, parse_srt, parse_vtt, shift_lines,
+                   validate_lines)
 from .pinyin import fill_pinyin
 
 
@@ -45,6 +46,10 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--shift", type=float, default=0.0,
                    help="shift all cue times by this many seconds "
                         "(negative = earlier; cues ending before 0 are dropped)")
+    p.add_argument("--check", action="store_true",
+                   help="lint the loaded lines (overlap, timing, reading "
+                        "speed) and exit: 0 = clean, 1 = issues found; "
+                        "no .ass file is written")
     p.add_argument("--width", type=int, default=1080)
     p.add_argument("--height", type=int, default=1920)
     p.add_argument("--font", default="Noto Sans CJK SC")
@@ -62,6 +67,16 @@ def main(argv: list[str] | None = None) -> int:
         except ImportError as e:
             print(f"asskit: {e}", file=sys.stderr)
             return 2
+    if args.check:
+        issues = validate_lines(lines)
+        for issue in issues:
+            print(f"line {issue['index'] + 1}: [{issue['code']}] "
+                  f"{issue['message']}")
+        if issues:
+            print(f"{len(issues)} issue(s) in {len(lines)} line(s)")
+            return 1
+        print(f"ok: {len(lines)} line(s), no issues")
+        return 0
     ass = build_ass(lines, args.width, args.height, args.font)
     with open(args.out, "w", encoding="utf-8") as f:
         f.write(ass)

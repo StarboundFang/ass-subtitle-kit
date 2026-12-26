@@ -173,6 +173,60 @@ def shift_lines(lines: list[dict], offset: float) -> list[dict]:
     return out
 
 
+def validate_lines(lines: list[dict], max_cps: float = 25.0,
+                     min_duration: float = 0.4,
+                     max_duration: float = 7.0) -> list[dict]:
+    """Lint timed lines and return a list of issue dicts (empty = clean).
+
+    Each issue is {"index": int, "code": str, "message": str} where index
+    is the line's position in the input list. Checks, in input order:
+      bad_timing  end <= start
+      empty       no text in any of en/pinyin/cn
+      overlap     start is before the previous non-empty cue ends
+      too_short   duration < min_duration (flashes by before it can be read)
+      too_long    duration > max_duration (stale cue, probably a missed cut)
+      fast_text   a row's characters-per-second exceeds max_cps
+                  (too much text to read in the time the cue is on screen)
+    Inputs are not mutated. Thresholds are parameters so a fast-paced
+    short-form pipeline and a slow read-along pipeline can lint differently.
+    """
+    issues = []
+    prev_end = None
+    for i, line in enumerate(lines):
+        start, end = float(line["start"]), float(line["end"])
+        texts = {k: (line.get(k) or "").strip() for k in ("en", "pinyin", "cn")}
+        if end <= start:
+            issues.append({"index": i, "code": "bad_timing",
+                           "message": f"end ({end}) <= start ({start})"})
+            continue
+        if not any(texts.values()):
+            issues.append({"index": i, "code": "empty",
+                           "message": "no text in any row"})
+            continue
+        if prev_end is not None and start < prev_end:
+            issues.append({"index": i, "code": "overlap",
+                           "message": f"starts at {start} before previous cue "
+                                      f"ends at {prev_end}"})
+        prev_end = max(prev_end if prev_end is not None else end, end)
+        duration = end - start
+        if duration < min_duration:
+            issues.append({"index": i, "code": "too_short",
+                           "message": f"duration {duration:.2f}s < "
+                                      f"{min_duration}s"})
+        if duration > max_duration:
+            issues.append({"index": i, "code": "too_long",
+                           "message": f"duration {duration:.2f}s > "
+                                      f"{max_duration}s"})
+        for key, text in texts.items():
+            if text and len(text) / duration > max_cps:
+                issues.append({"index": i, "code": "fast_text",
+                               "message": f"{key} row: {len(text)} chars in "
+                                          f"{duration:.2f}s "
+                                          f"({len(text) / duration:.1f} cps > "
+                                          f"{max_cps})"})
+    return issues
+
+
 def merge_rows(primary: list[dict], secondary: list[dict]) -> list[dict]:
     """Attach each secondary line's text row to the primary line it overlaps.
 

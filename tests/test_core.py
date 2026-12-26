@@ -3,7 +3,8 @@ import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
-from asskit.core import build_ass, merge_rows, parse_srt, parse_vtt, shift_lines
+from asskit.core import (build_ass, merge_rows, parse_srt, parse_vtt,
+                         shift_lines, validate_lines)
 
 
 def test_three_rows_and_timestamps():
@@ -171,3 +172,39 @@ def test_fill_pinyin_only_missing_rows():
     assert out[1]["pinyin"] == "hand written"  # hand-written wins
     assert "pinyin" not in out[2]
     assert "pinyin" not in lines[0]  # inputs not mutated
+
+
+def test_validate_clean_lines():
+    lines = [{"start": 0.0, "end": 2.0, "en": "Hello!"},
+             {"start": 2.0, "end": 4.0, "en": "Bye!", "cn": "再见"}]
+    assert validate_lines(lines) == []
+
+
+def test_validate_flags_each_code():
+    lines = [
+        {"start": 2.0, "end": 2.0, "en": "bad"},          # bad_timing
+        {"start": 3.0, "end": 4.0},                        # empty
+        {"start": 5.0, "end": 6.0, "en": "first"},
+        {"start": 5.5, "end": 6.5, "en": "overlap"},       # overlap
+        {"start": 7.0, "end": 7.2, "en": "flash"},         # too_short
+        {"start": 8.0, "end": 20.0, "en": "stale"},        # too_long
+        {"start": 21.0, "end": 22.0, "en": "x" * 40},      # fast_text
+    ]
+    codes = [i["code"] for i in validate_lines(lines)]
+    assert codes == ["bad_timing", "empty", "overlap", "too_short",
+                     "too_long", "fast_text"]
+    issues = validate_lines(lines)
+    assert issues[3]["index"] == 4 and "duration" in issues[3]["message"]
+
+
+def test_validate_thresholds_are_parameters():
+    lines = [{"start": 0.0, "end": 1.0, "en": "x" * 30}]
+    assert [i["code"] for i in validate_lines(lines)] == ["fast_text"]
+    assert validate_lines(lines, max_cps=100.0) == []
+    assert validate_lines(lines, max_cps=100.0, min_duration=2.0)[0]["code"] == "too_short"
+
+
+def test_validate_does_not_mutate():
+    lines = [{"start": 0.0, "end": 0.1, "en": "hi"}]
+    validate_lines(lines)
+    assert lines == [{"start": 0.0, "end": 0.1, "en": "hi"}]
