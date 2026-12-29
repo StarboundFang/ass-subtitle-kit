@@ -1,6 +1,7 @@
 """CLI: asskit lines.json -o subs.ass   (JSON list of timed lines)
        asskit subs.srt --cn-srt subs.zh.srt -o subs.ass   (SRT import)
        asskit subs.vtt --cn-srt subs.zh.vtt -o subs.ass   (WebVTT import)
+       asskit lines.json --format srt --export-row cn -o subs.zh.srt
 """
 from __future__ import annotations
 
@@ -10,7 +11,7 @@ import sys
 
 from . import __version__
 from .core import (build_ass, merge_rows, parse_srt, parse_vtt, shift_lines,
-                   validate_lines)
+                   to_srt, to_vtt, validate_lines)
 from .pinyin import fill_pinyin
 
 
@@ -50,6 +51,13 @@ def main(argv: list[str] | None = None) -> int:
                    help="lint the loaded lines (overlap, timing, reading "
                         "speed) and exit: 0 = clean, 1 = issues found; "
                         "no .ass file is written")
+    p.add_argument("--format", choices=("ass", "srt", "vtt"), default="ass",
+                   help="output format (default: ass); srt/vtt export a "
+                        "single row (see --export-row) for YouTube and "
+                        "other editors instead of the three-row ASS")
+    p.add_argument("--export-row", choices=("en", "cn", "pinyin"),
+                   default="en",
+                   help="which row --format srt/vtt writes (default: en)")
     p.add_argument("--width", type=int, default=1080)
     p.add_argument("--height", type=int, default=1920)
     p.add_argument("--font", default="Noto Sans CJK SC")
@@ -77,9 +85,14 @@ def main(argv: list[str] | None = None) -> int:
             return 1
         print(f"ok: {len(lines)} line(s), no issues")
         return 0
-    ass = build_ass(lines, args.width, args.height, args.font)
+    if args.format == "srt":
+        text = to_srt(lines, row=args.export_row)
+    elif args.format == "vtt":
+        text = to_vtt(lines, row=args.export_row)
+    else:
+        text = build_ass(lines, args.width, args.height, args.font)
     with open(args.out, "w", encoding="utf-8") as f:
-        f.write(ass)
+        f.write(text)
     print(args.out)
     return 0
 

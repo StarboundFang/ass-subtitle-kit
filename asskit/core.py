@@ -227,6 +227,56 @@ def validate_lines(lines: list[dict], max_cps: float = 25.0,
     return issues
 
 
+def _export_ts(seconds: float, sep: str) -> str:
+    if seconds < 0:
+        raise ValueError("negative timestamp")
+    ms = int(round(seconds * 1000))
+    h, ms = divmod(ms, 3600000)
+    m, ms = divmod(ms, 60000)
+    s, ms = divmod(ms, 1000)
+    return f"{h:02d}:{m:02d}:{s:02d}{sep}{ms:03d}"
+
+
+def _export(lines: list[dict], row: str, sep: str, header: str) -> str:
+    if row not in ("en", "cn", "pinyin"):
+        raise ValueError(f"unknown row: {row!r}")
+    blocks = []
+    for line in lines:
+        text = (line.get(row) or "").strip()
+        if not text:
+            continue
+        start, end = float(line["start"]), float(line["end"])
+        if end <= start:
+            raise ValueError(f"line end <= start: {line!r}")
+        blocks.append(f"{len(blocks) + 1}\n"
+                      f"{_export_ts(start, sep)} --> {_export_ts(end, sep)}\n"
+                      f"{text}")
+    if header:
+        blocks.insert(0, header)
+    return "\n\n".join(blocks) + "\n" if blocks else (header + "\n" if header else "")
+
+
+def to_srt(lines: list[dict], row: str = "en") -> str:
+    """Serialize timed lines to SRT text for one row (default: en).
+
+    The reverse of parse_srt(): lines missing that row (or with empty
+    text) are skipped, remaining cues are renumbered from 1, and bad
+    timing (end <= start, negative times) raises ValueError. Round-trips:
+    parse_srt(to_srt(lines, row), row=row) returns the timed lines for
+    that row.
+    """
+    return _export(lines, row, ",", "")
+
+
+def to_vtt(lines: list[dict], row: str = "en") -> str:
+    """Serialize timed lines to WebVTT text for one row (default: en).
+
+    Same contract as to_srt(), with a WEBVTT header and '.' millisecond
+    separator. Round-trips through parse_vtt().
+    """
+    return _export(lines, row, ".", "WEBVTT")
+
+
 def merge_rows(primary: list[dict], secondary: list[dict]) -> list[dict]:
     """Attach each secondary line's text row to the primary line it overlaps.
 

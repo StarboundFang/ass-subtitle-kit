@@ -53,6 +53,15 @@ asskit messy.srt --check
 # line 4: [overlap] starts at 12.0 before previous cue ends at 13.5
 ```
 
+Need the subtitles back out as plain SRT or WebVTT — for a YouTube
+upload, or to keep editing in another tool? Export a single row
+(lines missing that row are skipped, cues renumbered from 1):
+
+```bash
+asskit examples/lines.json --format srt -o subs.en.srt            # English row
+asskit examples/lines.json --format vtt --export-row cn -o subs.zh.vtt
+```
+
 No pinyin row yet? Generate it from the Chinese row (optional dependency,
 hand-written pinyin always wins):
 
@@ -83,7 +92,7 @@ Canvas size and font are CLI options (`--width --height --font`).
 
 ```python
 from asskit.core import (build_ass, merge_rows, parse_srt, parse_vtt,
-                         shift_lines, validate_lines)
+                         shift_lines, to_srt, to_vtt, validate_lines)
 from asskit.pinyin import fill_pinyin        # optional: needs pypinyin
 lines = merge_rows(parse_srt(en_srt_text), parse_srt(zh_srt_text, row="cn"))
 lines = parse_vtt(vtt_text)                  # WebVTT input, same line dicts
@@ -91,6 +100,8 @@ lines = fill_pinyin(lines)                  # 你好 -> nǐ hǎo, where missing
 lines = shift_lines(lines, 1.5)             # whole track 1.5s later
 issues = validate_lines(lines)              # [] = clean; thresholds are params
 ass_text = build_ass(lines)          # str, ready to write as .ass
+srt_text = to_srt(lines, row="cn")   # export one row back to SRT / WebVTT
+vtt_text = to_vtt(lines)             # round-trips through parse_vtt()
 ```
 
 ## License

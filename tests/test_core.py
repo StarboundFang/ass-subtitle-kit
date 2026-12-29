@@ -4,7 +4,7 @@ import sys
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 from asskit.core import (build_ass, merge_rows, parse_srt, parse_vtt,
-                         shift_lines, validate_lines)
+                         shift_lines, to_srt, to_vtt, validate_lines)
 
 
 def test_three_rows_and_timestamps():
@@ -202,6 +202,58 @@ def test_validate_thresholds_are_parameters():
     assert [i["code"] for i in validate_lines(lines)] == ["fast_text"]
     assert validate_lines(lines, max_cps=100.0) == []
     assert validate_lines(lines, max_cps=100.0, min_duration=2.0)[0]["code"] == "too_short"
+
+
+EXPORT_LINES = [
+    {"start": 0.5, "end": 3.0, "en": "Zip up your coat!", "cn": "把外套拉链拉上！"},
+    {"start": 3.5, "end": 5.25, "en": "Wash your hands please."},
+    {"start": 6.0, "end": 7.0, "cn": "只有中文"},
+]
+
+
+def test_to_srt_exact_and_skips_missing_row():
+    assert to_srt(EXPORT_LINES) == (
+        "1\n00:00:00,500 --> 00:00:03,000\nZip up your coat!\n\n"
+        "2\n00:00:03,500 --> 00:00:05,250\nWash your hands please.\n")
+    assert to_srt(EXPORT_LINES, row="cn") == (
+        "1\n00:00:00,500 --> 00:00:03,000\n把外套拉链拉上！\n\n"
+        "2\n00:00:06,000 --> 00:00:07,000\n只有中文\n")
+
+
+def test_to_srt_round_trip():
+    assert parse_srt(to_srt(EXPORT_LINES), row="en") == [
+        {"start": 0.5, "end": 3.0, "en": "Zip up your coat!"},
+        {"start": 3.5, "end": 5.25, "en": "Wash your hands please."}]
+
+
+def test_to_vtt_exact_and_round_trip():
+    vtt = to_vtt(EXPORT_LINES)
+    assert vtt.startswith("WEBVTT\n\n1\n00:00:00.500 --> 00:00:03.000\n")
+    assert parse_vtt(vtt, row="en") == [
+        {"start": 0.5, "end": 3.0, "en": "Zip up your coat!"},
+        {"start": 3.5, "end": 5.25, "en": "Wash your hands please."}]
+
+
+def test_to_vtt_empty_is_header_only():
+    assert to_vtt([], row="en") == "WEBVTT\n"
+    assert to_srt([], row="en") == ""
+
+
+def test_export_rejects_bad_timing_and_row():
+    for fn in (to_srt, to_vtt):
+        for bad_lines, kw in (([{"start": 2, "end": 2, "en": "x"}], {}),
+                              ([{"start": -1, "end": 1, "en": "x"}], {}),
+                              ([{"start": 0, "end": 1, "en": "x"}], {"row": "fr"})):
+            try:
+                fn(bad_lines, **kw)
+            except ValueError:
+                continue
+            raise AssertionError(f"expected ValueError from {fn.__name__} {bad_lines} {kw}")
+
+
+def test_export_hours_over_99_and_ms_rounding():
+    out = to_srt([{"start": 360000.0, "end": 360001.5, "en": "late"}])
+    assert "100:00:00,000 --> 100:00:01,500" in out
 
 
 def test_validate_does_not_mutate():
