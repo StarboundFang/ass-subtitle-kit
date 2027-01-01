@@ -40,6 +40,15 @@ asskit examples/en.srt --cn-srt examples/zh.srt --shift 1.5 -o subs.ass
 asskit examples/en.srt --shift -0.8 -o subs.ass   # track runs late
 ```
 
+Timed for a different frame rate, so the drift grows the longer the
+video runs? A constant shift can't fix that — rescale instead. Every
+timestamp is stretched by a factor around 0 (23.976 → 25 fps is
+`25 / 23.976 ≈ 1.0427`); `--shift` still applies first if both are off:
+
+```bash
+asskit examples/en.srt --cn-srt examples/zh.srt --scale 1.0427 -o subs.ass
+```
+
 Not sure the timings are sane? Lint them before rendering — `--check`
 reports overlapping cues, bad/empty cues, cues too short to read or too
 long to be current, and rows too dense to read in their on-screen time
@@ -92,12 +101,14 @@ Canvas size and font are CLI options (`--width --height --font`).
 
 ```python
 from asskit.core import (build_ass, merge_rows, parse_srt, parse_vtt,
-                         shift_lines, to_srt, to_vtt, validate_lines)
+                         rescale_lines, shift_lines, to_srt, to_vtt,
+                         validate_lines)
 from asskit.pinyin import fill_pinyin        # optional: needs pypinyin
 lines = merge_rows(parse_srt(en_srt_text), parse_srt(zh_srt_text, row="cn"))
 lines = parse_vtt(vtt_text)                  # WebVTT input, same line dicts
 lines = fill_pinyin(lines)                  # 你好 -> nǐ hǎo, where missing
 lines = shift_lines(lines, 1.5)             # whole track 1.5s later
+lines = rescale_lines(lines, 1.0427)        # or stretch: 23.976 -> 25 fps
 issues = validate_lines(lines)              # [] = clean; thresholds are params
 ass_text = build_ass(lines)          # str, ready to write as .ass
 srt_text = to_srt(lines, row="cn")   # export one row back to SRT / WebVTT

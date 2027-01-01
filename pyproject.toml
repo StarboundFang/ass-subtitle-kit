@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "ass-subtitle-kit"
-version = "0.7.0"
-description = "Three-row (EN / pinyin / CN) ASS subtitles for language-learning video, from JSON, SRT or WebVTT, with optional pinyin auto-generation, a subtitle linter, and SRT/WebVTT export."
+version = "0.8.0"
+description = "Three-row (EN / pinyin / CN) ASS subtitles for language-learning video, from JSON, SRT or WebVTT, with optional pinyin auto-generation, a subtitle linter, SRT/WebVTT export, and timing shift/rescale."
 readme = "README.md"
 license = { text = "MIT" }
 requires-python = ">=3.9"

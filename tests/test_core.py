@@ -260,3 +260,32 @@ def test_validate_does_not_mutate():
     lines = [{"start": 0.0, "end": 0.1, "en": "hi"}]
     validate_lines(lines)
     assert lines == [{"start": 0.0, "end": 0.1, "en": "hi"}]
+
+
+def test_rescale_lines_stretches_from_zero():
+    from asskit.core import rescale_lines
+    lines = [{"start": 10.0, "end": 12.0, "en": "a"},
+             {"start": 100.0, "end": 104.0, "en": "b"}]
+    out = rescale_lines(lines, 1.0427)
+    assert abs(out[0]["start"] - 10.427) < 1e-9
+    assert abs(out[1]["start"] - 104.27) < 1e-9
+    assert abs(out[1]["end"] - 108.4408) < 1e-9
+    assert lines[0]["start"] == 10.0  # input not mutated
+
+
+def test_rescale_lines_anchor_and_identity():
+    from asskit.core import rescale_lines
+    lines = [{"start": 60.0, "end": 62.0, "en": "a"}]
+    assert rescale_lines(lines, 1.0) == lines
+    out = rescale_lines(lines, 2.0, anchor=60.0)
+    assert out[0]["start"] == 60.0 and out[0]["end"] == 64.0
+
+
+def test_rescale_lines_rejects_bad_factor():
+    from asskit.core import rescale_lines
+    for bad in (0, -1.5):
+        try:
+            rescale_lines([{"start": 0, "end": 1, "en": "x"}], bad)
+        except ValueError:
+            continue
+        raise AssertionError(f"expected ValueError for factor {bad}")

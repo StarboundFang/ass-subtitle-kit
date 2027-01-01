@@ -173,6 +173,33 @@ def shift_lines(lines: list[dict], offset: float) -> list[dict]:
     return out
 
 
+def rescale_lines(lines: list[dict], factor: float,
+                  anchor: float = 0.0) -> list[dict]:
+    """Return copies of `lines` with times stretched by `factor` around `anchor`.
+
+    For the frame-rate conversion case shift_lines() cannot fix: subtitles
+    timed for a 23.976 fps cut drift further and further against a 25 fps
+    cut, so each timestamp t becomes anchor + (t - anchor) * factor
+    (25/23.976 ≈ 1.0427 in that direction). Unlike a constant shift, the
+    correction grows with distance from the anchor, which is exactly how
+    the drift accumulates. `factor` must be > 0; a rescaled cue whose end
+    lands at or before its start raises ValueError instead of silently
+    producing an unrenderable cue. Inputs are not mutated; order preserved.
+    """
+    if factor <= 0:
+        raise ValueError(f"scale factor must be > 0: {factor!r}")
+    out = []
+    for line in lines:
+        start = anchor + (float(line["start"]) - anchor) * factor
+        end = anchor + (float(line["end"]) - anchor) * factor
+        if end <= start:
+            raise ValueError(f"rescale would invert line: {line!r}")
+        moved = dict(line)
+        moved["start"], moved["end"] = start, end
+        out.append(moved)
+    return out
+
+
 def validate_lines(lines: list[dict], max_cps: float = 25.0,
                      min_duration: float = 0.4,
                      max_duration: float = 7.0) -> list[dict]:

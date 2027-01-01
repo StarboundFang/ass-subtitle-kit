@@ -10,8 +10,8 @@ import json
 import sys
 
 from . import __version__
-from .core import (build_ass, merge_rows, parse_srt, parse_vtt, shift_lines,
-                   to_srt, to_vtt, validate_lines)
+from .core import (build_ass, merge_rows, parse_srt, parse_vtt, rescale_lines,
+                   shift_lines, to_srt, to_vtt, validate_lines)
 from .pinyin import fill_pinyin
 
 
@@ -47,6 +47,10 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--shift", type=float, default=0.0,
                    help="shift all cue times by this many seconds "
                         "(negative = earlier; cues ending before 0 are dropped)")
+    p.add_argument("--scale", type=float, default=None,
+                   help="rescale all cue times by this factor around 0 "
+                        "(frame-rate conversion, e.g. 23.976->25 fps = "
+                        "1.0427); applied after --shift")
     p.add_argument("--check", action="store_true",
                    help="lint the loaded lines (overlap, timing, reading "
                         "speed) and exit: 0 = clean, 1 = issues found; "
@@ -69,6 +73,12 @@ def main(argv: list[str] | None = None) -> int:
         lines = merge_rows(lines, _load(args.pinyin_srt, "pinyin"))
     if args.shift:
         lines = shift_lines(lines, args.shift)
+    if args.scale is not None:
+        try:
+            lines = rescale_lines(lines, args.scale)
+        except ValueError as e:
+            print(f"asskit: {e}", file=sys.stderr)
+            return 2
     if args.auto_pinyin:
         try:
             lines = fill_pinyin(lines, style=args.pinyin_style)
